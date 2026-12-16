@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>Tidybar</string>
-    <key>CFBundleDisplayName</key><string>Tidybar</string>
-    <key>CFBundleIdentifier</key><string>app.tidybar.mac</string>
-    <key>CFBundleExecutable</key><string>Tidybar</string>
+    <key>CFBundleName</key><string>Barhush</string>
+    <key>CFBundleDisplayName</key><string>Barhush</string>
+    <key>CFBundleIdentifier</key><string>app.barhush.mac</string>
+    <key>CFBundleExecutable</key><string>Barhush</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>1.0</string>
@@ -13,5 +13,9 @@
     <key>LSMinimumSystemVersion</key><string>27.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSHumanReadableCopyright</key><string>Copyright © 2026 16th-psyche. Licensed under GPL-3.0.</string>
+    <!-- The public half of the key that signs updates. See Support/sign-update.swift. -->
+    <key>BHUpdateKey</key><string>pG+rJlH5cDbhp8Z1nsH/kU6SXPxIVoLIxNzpVSN1K2w=</string>
+    <key>BHUpdateFeed</key><string>https://api.github.com/repos/16th-psyche/Barhush/releases/latest</string>
 </dict>
 </plist>

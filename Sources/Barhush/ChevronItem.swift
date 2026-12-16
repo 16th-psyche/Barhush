@@ -1,9 +1,10 @@
 import AppKit
 
-/// The only thing Tidybar puts in the menu bar.
+/// The only thing Barhush puts in the menu bar.
 final class ChevronItem: NSObject {
     var onClick: (() -> Void)?
     var onOpenSettings: (() -> Void)?
+    var onCheckForUpdates: (() -> Void)?
 
     private var item: NSStatusItem!
     private var hidden = false
@@ -53,12 +54,14 @@ final class ChevronItem: NSObject {
     private func showMenu() {
         let menu = NSMenu()
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit Tidybar", action: #selector(NSApplication.terminate), keyEquivalent: "q")
+        menu.addItem(withTitle: "Quit Barhush", action: #selector(NSApplication.terminate), keyEquivalent: "q")
         item.menu = menu
         item.button?.performClick(nil)
         item.menu = nil
     }
 
     @objc private func openSettings() { onOpenSettings?() }
+    @objc private func checkForUpdates() { onCheckForUpdates?() }
 }

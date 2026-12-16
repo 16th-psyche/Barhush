@@ -16,7 +16,7 @@ final class LoginItem {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            NSLog("Tidybar: could not change Open at login: %@", error.localizedDescription)
+            NSLog("Barhush: could not change Open at login: %@", error.localizedDescription)
         }
         refresh()
     }

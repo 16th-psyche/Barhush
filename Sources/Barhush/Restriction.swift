@@ -25,10 +25,10 @@ protocol RestrictionEngine: AnyObject {
 }
 
 final class SystemRestrictionEngine: RestrictionEngine {
-    var isAvailable: Bool { TBRestrictionIsAvailable() }
+    var isAvailable: Bool { BHRestrictionIsAvailable() }
 
     func activate(_ list: AllowList, completion: @escaping (Result<Any, Error>) -> Void) {
-        TBRestrictionActivate(list.systemItems.map { NSNumber(value: $0) }, list.bundles) { handle, error in
+        BHRestrictionActivate(list.systemItems.map { NSNumber(value: $0) }, list.bundles) { handle, error in
             if let handle {
                 completion(.success(handle))
             } else {
@@ -37,5 +37,5 @@ final class SystemRestrictionEngine: RestrictionEngine {
         }
     }
 
-    func invalidate(_ handle: Any) { TBRestrictionInvalidate(handle) }
+    func invalidate(_ handle: Any) { BHRestrictionInvalidate(handle) }
 }

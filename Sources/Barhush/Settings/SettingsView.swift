@@ -15,9 +15,12 @@ struct SettingsView: View {
     let controller: HidingController
     let catalog: AppCatalog
     let login: LoginItem
+    let updater: Updater
+    let maxHeight: CGFloat
 
     @State private var showsAllApps = false
     @State private var isReopening = false
+    @State private var contentHeight: CGFloat?
     private static let columns = 5
 
     /// A kept app whose icon macOS may be hiding anyway.
@@ -25,7 +28,18 @@ struct SettingsView: View {
         catalog.likely.first { $0.mayNeedReopening && preferences.keptApps.contains($0.id) }
     }
 
+    /// Scrolls only on a screen too short for all of it.
     var body: some View {
+        ScrollView {
+            content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(width: 520, height: contentHeight.map { min($0, maxHeight) })
+        .frame(maxHeight: maxHeight)
+        .background(.background)
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 22) {
             MenuBarPreview(apps: catalog.likely, systemItems: catalog.systemItems,
                            preferences: preferences, controller: controller)
@@ -38,7 +52,6 @@ struct SettingsView: View {
         .padding(.top, 14)
         .padding(.bottom, 18)
         .frame(width: 520)
-        .background(.background)
     }
 
     // MARK: - Keep visible
@@ -143,26 +156,60 @@ struct SettingsView: View {
                     Toggle("Open at login", isOn: Binding(get: { login.isOn }, set: { login.set($0) }))
                         .labelsHidden().toggleStyle(.switch).controlSize(.small)
                 }
+                Divider().padding(.leading, 14)
+                SettingRow("Update automatically") {
+                    Toggle("Update automatically", isOn: $preferences.updatesAutomatically)
+                        .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                }
+                Divider().padding(.leading, 14)
+                updateRow
             }
             .card()
+        }
+    }
+
+    private var updateRow: some View {
+        SettingRow("Barhush \(Updater.ownVersion)", detail: updateStatus) {
+            switch updater.state {
+            case .checking, .installing:
+                ProgressView().controlSize(.small)
+            case .available:
+                Button("Update and Restart") { Task { await updater.installUpdate() } }
+                    .controlSize(.small).buttonStyle(.borderedProminent)
+            case .failed:
+                Button("Download Page") { NSWorkspace.shared.open(Updater.downloadPage) }.controlSize(.small)
+                Button("Try Again") { Task { await updater.check() } }.controlSize(.small)
+            case .idle, .upToDate:
+                Button("Check for Updates") { Task { await updater.check() } }.controlSize(.small)
+            }
+        }
+    }
+
+    private var updateStatus: String {
+        switch updater.state {
+        case .checking: return "Checking…"
+        case .installing: return "Updating. Barhush restarts in a moment."
+        case .available(let release): return "Version \(release.version) is ready."
+        case .failed(let reason): return reason
+        case .upToDate: return "You have the latest version."
+        case .idle:
+            guard let last = preferences.lastUpdateCheck else { return "Not checked yet." }
+            return "Last checked \(last.formatted(.relative(presentation: .named)))."
         }
     }
 
     private var footer: some View {
         HStack(spacing: 6) {
             Image(systemName: "hand.raised.fill").font(.system(size: 10))
-            Text("Tidybar \(Self.version)  ·  No permissions, no network")
+            Text("No tracking. Only contacts GitHub for updates.")
             Spacer()
-            Button("Quit Tidybar") { NSApp.terminate(nil) }
-                .help("All your icons come back when Tidybar quits.")
+            Button("Quit Barhush") { NSApp.terminate(nil) }
+                .help("All your icons come back when Barhush quits.")
         }
         .font(.system(size: 11))
         .foregroundStyle(.secondary)
         .padding(.horizontal, 4)
     }
-
-    private static let version =
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
 }
 
 // MARK: - Pieces

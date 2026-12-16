@@ -16,11 +16,11 @@ static SEL ActivateSelector(void) { return NSSelectorFromString(@"activateWithCo
 static SEL InvalidateSelector(void) { return NSSelectorFromString(@"invalidate"); }
 
 static NSError *ShimError(NSString *reason) {
-    return [NSError errorWithDomain:@"Tidybar.MenuBarShim" code:1
+    return [NSError errorWithDomain:@"Barhush.MenuBarShim" code:1
                            userInfo:@{NSLocalizedDescriptionKey: reason}];
 }
 
-BOOL TBRestrictionIsAvailable(void) {
+BOOL BHRestrictionIsAvailable(void) {
     if (!dlopen(kFrameworkPath, RTLD_NOW | RTLD_LOCAL)) return NO;
     Class configuration = ConfigurationClass(), assertion = AssertionClass();
     return configuration && assertion
@@ -29,13 +29,13 @@ BOOL TBRestrictionIsAvailable(void) {
         && [assertion instancesRespondToSelector:InvalidateSelector()];
 }
 
-void TBRestrictionActivate(NSArray<NSNumber *> *systemItems,
+void BHRestrictionActivate(NSArray<NSNumber *> *systemItems,
                            NSArray<NSString *> *bundleIdentifiers,
                            void (^completion)(id, NSError *)) {
     void (^finish)(id, NSError *) = ^(id handle, NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{ completion(handle, error); });
     };
-    if (!TBRestrictionIsAvailable()) {
+    if (!BHRestrictionIsAvailable()) {
         finish(nil, ShimError(@"This version of macOS doesn't offer menu bar hiding."));
         return;
     }
@@ -56,12 +56,12 @@ void TBRestrictionActivate(NSArray<NSNumber *> *systemItems,
     }
 }
 
-void TBRestrictionInvalidate(id handle) {
+void BHRestrictionInvalidate(id handle) {
     @try {
         if ([handle respondsToSelector:InvalidateSelector()]) {
             ((void (*)(id, SEL))objc_msgSend)(handle, InvalidateSelector());
         }
     } @catch (NSException *exception) {
-        NSLog(@"Tidybar: invalidate raised %@", exception.reason);
+        NSLog(@"Barhush: invalidate raised %@", exception.reason);
     }
 }

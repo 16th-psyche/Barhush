@@ -49,6 +49,10 @@ final class Preferences {
     /// Seconds until shown icons hide again. 0 means never.
     var hideDelay: Int { didSet { defaults.set(hideDelay, forKey: "hideDelay") } }
     var chevronStyle: ChevronStyle { didSet { defaults.set(chevronStyle.rawValue, forKey: "chevronStyle") } }
+    var updatesAutomatically: Bool {
+        didSet { defaults.set(updatesAutomatically, forKey: "updatesAutomatically") }
+    }
+    var lastUpdateCheck: Date? { didSet { defaults.set(lastUpdateCheck, forKey: "lastUpdateCheck") } }
     var hasLaunchedBefore: Bool { didSet { defaults.set(hasLaunchedBefore, forKey: "hasLaunchedBefore") } }
 
     init(defaults: UserDefaults = .standard) {
@@ -57,6 +61,8 @@ final class Preferences {
         hiddenSystemItems = Set(defaults.array(forKey: "hiddenSystemItems") as? [Int] ?? [])
         hideDelay = defaults.object(forKey: "hideDelay") as? Int ?? 10
         chevronStyle = defaults.string(forKey: "chevronStyle").flatMap(ChevronStyle.init) ?? .chevron
+        updatesAutomatically = defaults.object(forKey: "updatesAutomatically") as? Bool ?? true
+        lastUpdateCheck = defaults.object(forKey: "lastUpdateCheck") as? Date
         hasLaunchedBefore = defaults.bool(forKey: "hasLaunchedBefore")
     }
 }

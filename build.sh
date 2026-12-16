@@ -1,38 +1,44 @@
 #!/bin/zsh
-# Build Tidybar.app.
+# Build Barhush.app.
 #   ./build.sh install   also copy it to /Applications and open it
-#   ./build.sh dmg       also make build/Tidybar-<version>.dmg
+#   ./build.sh release   also make the disk image and the signed update, for a GitHub release
 set -euo pipefail
 cd "${0:A:h}"
 swift build -c release
-APP=build/Tidybar.app
+APP=build/Barhush.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp .build/release/Tidybar "$APP/Contents/MacOS/Tidybar"
-strip -x "$APP/Contents/MacOS/Tidybar"
+cp .build/release/Barhush "$APP/Contents/MacOS/Barhush"
+strip -x "$APP/Contents/MacOS/Barhush"
 cp Support/Info.plist "$APP/Contents/Info.plist"
 [[ -f Support/AppIcon.icns ]] && cp Support/AppIcon.icns "$APP/Contents/Resources/"
-[[ -f CREDITS.md ]] && cp CREDITS.md "$APP/Contents/Resources/"
-codesign --force --sign - --identifier app.tidybar.mac "$APP"
+cp CREDITS.md LICENSE "$APP/Contents/Resources/"
+codesign --force --sign - --identifier app.barhush.mac "$APP"
 echo "Built $APP"
 if [[ "${1:-}" == install ]]; then
-  pkill -x Tidybar && sleep 1 || true
-  rm -rf /Applications/Tidybar.app
-  ditto "$APP" /Applications/Tidybar.app
+  pkill -x Barhush && sleep 1 || true
+  rm -rf /Applications/Barhush.app
+  ditto "$APP" /Applications/Barhush.app
   # Let macOS finish registering the new copy. An app launched too soon can go
   # unrecognised, and its menu bar icon would be hidden with the rest.
-  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/Tidybar.app
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/Barhush.app
   sleep 3
-  open /Applications/Tidybar.app
-  echo "Installed /Applications/Tidybar.app"
+  open /Applications/Barhush.app
+  echo "Installed /Applications/Barhush.app"
 fi
-if [[ "${1:-}" == dmg ]]; then
+if [[ "${1:-}" == release ]]; then
   VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Support/Info.plist)
-  DMG=build/Tidybar-$VERSION.dmg
+  DMG=build/Barhush-$VERSION.dmg
   STAGE=$(mktemp -d)
   trap 'rm -rf "$STAGE"' EXIT
-  ditto "$APP" "$STAGE/Tidybar.app"
+  ditto --norsrc --noextattr "$APP" "$STAGE/Barhush.app"
   ln -s /Applications "$STAGE/Applications"
-  hdiutil create -quiet -ov -volname "Tidybar $VERSION" -srcfolder "$STAGE" -format UDZO "$DMG"
-  echo "Built $DMG"
+  hdiutil create -quiet -ov -volname "Barhush $VERSION" -srcfolder "$STAGE" -format UDZO "$DMG"
+  # What installed copies download. They refuse it without a matching signature.
+  ZIP=build/Barhush-$VERSION.zip
+  rm -f "$ZIP" "$ZIP.sig"
+  ditto -c -k --norsrc --noextattr --keepParent "$APP" "$ZIP"
+  swift Support/sign-update.swift sign "$ZIP"
+  echo "Built $DMG, $ZIP and its signature"
+  shasum -a 256 "$DMG" "$ZIP"
 fi

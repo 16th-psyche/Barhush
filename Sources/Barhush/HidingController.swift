@@ -29,7 +29,7 @@ final class HidingController {
 
     init(preferences: Preferences,
          engine: RestrictionEngine = SystemRestrictionEngine(),
-         ownBundleID: String = Bundle.main.bundleIdentifier ?? "app.tidybar.mac",
+         ownBundleID: String = Bundle.main.bundleIdentifier ?? "app.barhush.mac",
          isInApplications: Bool = Bundle.main.bundlePath.hasPrefix("/Applications/"),
          schedule: @escaping (TimeInterval, @escaping () -> Void) -> () -> Void = HidingController.runLoopTimer) {
         self.preferences = preferences
@@ -45,7 +45,7 @@ final class HidingController {
         stopTimer()
         // Elsewhere macOS may not recognise us, and would hide our own chevron too.
         guard isInApplications else {
-            return fail("Move Tidybar to your Applications folder, then open it again.")
+            return fail("Move Barhush to your Applications folder, then open it again.")
         }
         guard engine.isAvailable else {
             return fail("This version of macOS doesn't support hiding yet. Your icons stay visible.")
@@ -98,7 +98,7 @@ final class HidingController {
                 self.problem = nil
             case .failure(let error):
                 guard request == self.generation else { return }
-                NSLog("Tidybar: hiding failed: %@", error.localizedDescription)
+                NSLog("Barhush: hiding failed: %@", error.localizedDescription)
                 // Keep working with the previous list if there is one.
                 self.fail("macOS didn't hide the icons. Click the chevron to try again.",
                           staysHidden: self.handle != nil)

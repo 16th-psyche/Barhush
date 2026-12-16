@@ -2,7 +2,7 @@ import AppKit
 import Observation
 
 @main
-enum TidybarApp {
+enum BarhushApp {
     @MainActor static func main() {
         let app = NSApplication.shared
         let delegate = AppDelegate()
@@ -19,12 +19,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let activity = MenuBarActivity()
     private let clock = ClockClickWatcher()
     private var chevron: ChevronItem!
-    private lazy var settings = SettingsWindow(preferences: preferences, controller: controller)
+    private lazy var updater = Updater(preferences: preferences)
+    private lazy var settings = SettingsWindow(preferences: preferences, controller: controller, updater: updater)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         chevron = ChevronItem()
         chevron.onClick = { [controller] in controller.toggle() }
         chevron.onOpenSettings = { [weak self] in self?.settings.show() }
+        chevron.onCheckForUpdates = { [weak self] in
+            guard let self else { return }
+            settings.show()
+            Task { await self.updater.check() }
+        }
+        updater.canRestart = { [weak self] in
+            guard let self else { return false }
+            return controller.isHidden && !settings.isOpen && !activity.isBusy
+        }
+        updater.start()
         clock.onClick = { [controller] in controller.show() }
         controller.isBusy = { [activity] in activity.isBusy }
         controller.willShow = { [activity] in activity.noteExistingWindows() }
@@ -47,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Opening Tidybar again from Finder or Spotlight shows Settings. It also brings the
+    /// Opening Barhush again from Finder or Spotlight shows Settings. It also brings the
     /// icons back, so there is always a way out should macOS ever hide the chevron itself.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         controller.show()

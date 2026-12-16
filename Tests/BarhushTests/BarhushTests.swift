@@ -1,6 +1,7 @@
 import AppKit
+import CryptoKit
 import Testing
-@testable import Tidybar
+@testable import Barhush
 
 /// Stands in for macOS: records lists and answers only when told to.
 final class FakeEngine: RestrictionEngine {
@@ -38,12 +39,12 @@ struct HidingTests {
     let controller: HidingController
 
     init() {
-        preferences = Preferences(defaults: UserDefaults(suiteName: "TidybarTests-\(UUID())")!)
+        preferences = Preferences(defaults: UserDefaults(suiteName: "BarhushTests-\(UUID())")!)
         controller = HidingController(preferences: preferences, engine: engine, ownBundleID: "me",
                                       isInApplications: true, schedule: clock.schedule)
     }
 
-    @Test func hidesEverythingExceptTidybarAndKeptItems() {
+    @Test func hidesEverythingExceptBarhushAndKeptItems() {
         preferences.keptApps = ["b", "a"]
         preferences.hiddenSystemItems = [6, 2]  // Wi-Fi, and the clock, which must stay
         controller.hide()
@@ -153,12 +154,114 @@ struct ActivityTests {
 struct ClockTests {
     @Test func longerClocksGetWiderZones() {
         func span(_ values: [String: Any]) -> CGFloat {
-            let defaults = UserDefaults(suiteName: "TidybarClock-\(UUID())")!
+            let defaults = UserDefaults(suiteName: "BarhushClock-\(UUID())")!
             values.forEach { defaults.set($1, forKey: $0) }
             return ClockClickWatcher.clockSpan(settings: defaults, locale: Locale(identifier: "en_US"))
         }
         let short = span(["ShowDate": 2, "ShowDayOfWeek": false, "ShowAMPM": false])
         let long = span(["ShowDate": 1, "ShowDayOfWeek": true, "ShowAMPM": true, "ShowSeconds": true])
         #expect(short > 40 && long > short + 60)
+    }
+}
+
+@MainActor
+struct UpdateTests {
+    let preferences = Preferences(defaults: UserDefaults(suiteName: "BarhushTests-\(UUID())")!)
+    static let feed = URL(string: "https://example.com/latest")!
+
+    static func answer(_ version: String) -> Data {
+        let zip = "Barhush-\(version).zip"
+        return Data("""
+        {"tag_name": "v\(version)", "assets": [
+          {"name": "\(zip)", "browser_download_url": "https://example.com/\(zip)"},
+          {"name": "\(zip).sig", "browser_download_url": "https://example.com/\(zip).sig"}]}
+        """.utf8)
+    }
+
+    final class Log { var fetched: [URL] = []; var installs = 0; var date = Date(timeIntervalSince1970: 1_000_000) }
+
+    func updater(_ log: Log, latest: String = "1.1", installFails: Bool = false) -> Updater {
+        Updater(preferences: preferences, feed: Self.feed, currentVersion: "1.0", now: { log.date },
+                fetch: { log.fetched.append($0); return $0 == Self.feed ? Self.answer(latest) : Data() },
+                install: { _, _ in log.installs += 1; if installFails { throw UpdateError.cannotReplace } })
+    }
+
+    @Test func comparesVersionsByNumber() throws {
+        func v(_ text: String) throws -> Version { try #require(Version(text)) }
+        #expect(try v("1.10") > v("1.9"))
+        #expect(try v("2") > v("1.9.9"))
+        #expect(try v("1.0") == v("1.0.0"))
+        #expect(Version("1.0-beta") == nil && Version("") == nil && Version("1..2") == nil)
+    }
+
+    @Test func ignoresReleasesWithoutASignedArchive() {
+        #expect(Release(json: Self.answer("1.1"))?.version == "1.1")
+        #expect(Release(json: Data(#"{"tag_name": "v1.1", "assets": []}"#.utf8)) == nil)
+        #expect(Release(json: Data("<html>".utf8)) == nil)
+    }
+
+    @Test func trustsOnlyOurSignature() throws {
+        let ours = Curve25519.Signing.PrivateKey(), theirs = Curve25519.Signing.PrivateKey()
+        let key = ours.publicKey.rawRepresentation.base64EncodedString(), archive = Data("app".utf8)
+        func sign(_ key: Curve25519.Signing.PrivateKey) throws -> Data {
+            Data((try key.signature(for: archive).base64EncodedString() + "\n").utf8)
+        }
+        #expect(UpdateInstaller.isTrusted(archive, signature: try sign(ours), publicKey: key))
+        #expect(!UpdateInstaller.isTrusted(archive, signature: try sign(theirs), publicKey: key))
+        #expect(!UpdateInstaller.isTrusted(Data("bad".utf8), signature: try sign(ours), publicKey: key))
+        #expect(!UpdateInstaller.isTrusted(archive, signature: Data(), publicKey: key))
+        #expect(!UpdateInstaller.isTrusted(archive, signature: try sign(ours), publicKey: nil))
+    }
+
+    @Test func refusesOtherAppsAndOlderVersions() {
+        func ok(_ id: String, _ version: String) -> Bool {
+            UpdateInstaller.isUpdate(["CFBundleIdentifier": id, "CFBundleShortVersionString": version],
+                                     bundleID: "me", currentVersion: "1.1")
+        }
+        #expect(ok("me", "1.2"))
+        #expect(!ok("other", "1.2") && !ok("me", "1.1") && !ok("me", "1.0"))
+        #expect(!UpdateInstaller.isUpdate(nil, bundleID: "me", currentVersion: "1.1"))
+    }
+
+    @Test func checksOnceADayAndInstallsWhenOutOfTheWay() async {
+        let log = Log(), updater = updater(log)
+        var free = false
+        updater.canRestart = { free }
+        await updater.tick(); await updater.tick()
+        #expect(log.fetched == [Self.feed] && log.installs == 0)
+        free = true
+        await updater.tick()
+        #expect(log.installs == 1)
+    }
+
+    @Test func looksAgainAfterADayOrAClockChange() async {
+        let log = Log(), updater = updater(log, latest: "1.0")
+        await updater.tick()
+        #expect(updater.state == .upToDate)
+        log.date += Updater.interval - 1; await updater.tick()
+        #expect(log.fetched.count == 1)
+        log.date += 1; await updater.tick()
+        #expect(log.fetched.count == 2)
+        log.date -= 10 * Updater.interval; await updater.tick()
+        #expect(log.fetched.count == 3)
+    }
+
+    @Test func staysOfflineWhenTurnedOff() async {
+        preferences.updatesAutomatically = false
+        let log = Log(), updater = updater(log)
+        await updater.tick()
+        #expect(log.fetched.isEmpty)
+        await updater.check(); await updater.tick()
+        #expect(log.fetched == [Self.feed] && log.installs == 0)
+        await updater.installUpdate()
+        #expect(log.installs == 1)
+    }
+
+    @Test func doesNotRetryAFailedInstallByItself() async {
+        let log = Log(), updater = updater(log, installFails: true)
+        await updater.tick()
+        #expect(log.installs == 1 && updater.state == .failed(UpdateError.cannotReplace.localizedDescription))
+        log.date += Updater.interval; await updater.tick()
+        #expect(log.installs == 1)
     }
 }

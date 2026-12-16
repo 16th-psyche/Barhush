@@ -2,18 +2,18 @@
 import PackageDescription
 
 let package = Package(
-    name: "Tidybar",
+    name: "Barhush",
     platforms: [.macOS(.v26)],
     targets: [
         .target(name: "MenuBarShim"),
         .executableTarget(
-            name: "Tidybar",
+            name: "Barhush",
             dependencies: ["MenuBarShim"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(
-            name: "TidybarTests",
-            dependencies: ["Tidybar"],
+            name: "BarhushTests",
+            dependencies: ["Barhush"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ]
