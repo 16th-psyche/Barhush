@@ -1,0 +1,22 @@
+#!/bin/zsh
+# Build Tidybar.app. "./build.sh install" also copies it to /Applications and opens it.
+set -euo pipefail
+cd "${0:A:h}"
+swift build -c release
+APP=build/Tidybar.app
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp .build/release/Tidybar "$APP/Contents/MacOS/Tidybar"
+strip -x "$APP/Contents/MacOS/Tidybar"
+cp Support/Info.plist "$APP/Contents/Info.plist"
+[[ -f Support/AppIcon.icns ]] && cp Support/AppIcon.icns "$APP/Contents/Resources/"
+[[ -f CREDITS.md ]] && cp CREDITS.md "$APP/Contents/Resources/"
+codesign --force --sign - --identifier app.tidybar.mac "$APP"
+echo "Built $APP"
+if [[ "${1:-}" == install ]]; then
+  pkill -x Tidybar && sleep 1 || true
+  rm -rf /Applications/Tidybar.app
+  ditto "$APP" /Applications/Tidybar.app
+  open /Applications/Tidybar.app
+  echo "Installed /Applications/Tidybar.app"
+fi

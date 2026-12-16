@@ -1,0 +1,81 @@
+import AppKit
+import Observation
+
+@main
+enum TidybarApp {
+    @MainActor static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory)
+        withExtendedLifetime(delegate) { app.run() }
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let preferences = Preferences()
+    private lazy var controller = HidingController(preferences: preferences)
+    private let activity = MenuBarActivity()
+    private let clock = ClockClickWatcher()
+    private var chevron: ChevronItem!
+    private lazy var settings = SettingsWindow(preferences: preferences, controller: controller)
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        chevron = ChevronItem()
+        chevron.onClick = { [controller] in controller.toggle() }
+        chevron.onOpenSettings = { [weak self] in self?.settings.show() }
+        clock.onClick = { [controller] in controller.show() }
+        controller.isBusy = { [activity] in activity.isBusy }
+        controller.willShow = { [activity] in activity.noteExistingWindows() }
+        controller.onChange = { [weak self] in self?.stateChanged() }
+        stateChanged()
+        observePreferences()
+
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            workspace.addObserver(self, selector: #selector(wokeUp), name: name, object: nil)
+        }
+
+        // Let macOS place the chevron before everything around it goes.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [self] in
+            controller.hide()
+            if !preferences.hasLaunchedBefore {
+                preferences.hasLaunchedBefore = true
+                settings.show()
+            }
+        }
+    }
+
+    /// Opening Tidybar again from Finder or Spotlight shows Settings.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        settings.show()
+        return false
+    }
+
+    func applicationWillTerminate(_ notification: Notification) { controller.shutDown() }
+
+    @objc private func wokeUp() { controller.refresh() }
+
+    private func stateChanged() {
+        chevron.update(hidden: controller.isHidden, style: preferences.chevronStyle)
+        clock.isActive = controller.isHidden
+    }
+
+    private func observePreferences() {
+        let before = (preferences.keptApps, preferences.hiddenSystemItems, preferences.hideDelay)
+        withObservationTracking {
+            _ = (preferences.keptApps, preferences.hiddenSystemItems, preferences.hideDelay, preferences.chevronStyle)
+        } onChange: {
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if before.0 != self.preferences.keptApps || before.1 != self.preferences.hiddenSystemItems {
+                    self.controller.refresh()
+                }
+                if before.2 != self.preferences.hideDelay { self.controller.hideDelayChanged() }
+                self.stateChanged()
+                self.observePreferences()
+            }
+        }
+    }
+}
