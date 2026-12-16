@@ -28,7 +28,7 @@ if [[ "${1:-}" == install ]]; then
 fi
 if [[ "${1:-}" == release ]]; then
   VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Support/Info.plist)
-  DMG=build/Barhush-$VERSION.dmg
+  DMG=build/Barhush.dmg  # No version, so the README can always link to the latest one.
   STAGE=$(mktemp -d)
   trap 'rm -rf "$STAGE"' EXIT
   ditto --norsrc --noextattr "$APP" "$STAGE/Barhush.app"
