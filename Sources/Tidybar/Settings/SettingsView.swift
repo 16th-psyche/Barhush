@@ -17,9 +17,13 @@ struct SettingsView: View {
     let login: LoginItem
 
     @State private var showsAllApps = false
+    @State private var isReopening = false
     private static let columns = 5
 
-    private var lockedApps: [MenuBarApp] { catalog.likely.filter { !$0.canStayVisible } }
+    /// A kept app whose icon macOS may be hiding anyway.
+    private var doubtfulApp: MenuBarApp? {
+        catalog.likely.first { $0.mayNeedReopening && preferences.keptApps.contains($0.id) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -66,11 +70,13 @@ struct SettingsView: View {
             .card()
 
             HStack(alignment: .firstTextBaseline) {
-                if !lockedApps.isEmpty {
-                    Label("Locked apps always hide. macOS can only keep apps from the Applications folder.",
-                          systemImage: "lock.fill")
+                if let app = doubtfulApp {
+                    Text("\(app.name) still hiding? It was just updated, so macOS may not recognise it yet.")
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    Button("Reopen it") { reopen(app) }
+                        .controlSize(.small).fixedSize().disabled(isReopening)
+                        .help("Quits \(app.name) and opens it again.")
                 }
                 Spacer(minLength: 12)
                 if !catalog.others.isEmpty {
@@ -84,11 +90,20 @@ struct SettingsView: View {
     }
 
     private func tile(_ app: MenuBarApp) -> some View {
-        IconTile(name: app.name, isKept: app.canStayVisible && preferences.keptApps.contains(app.id),
-                 isLocked: !app.canStayVisible) {
+        IconTile(name: app.name, isKept: preferences.keptApps.contains(app.id)) {
             preferences.keptApps.formSymmetricDifference([app.id])
         } icon: {
             AppIcon(url: app.url, size: 38)
+        }
+    }
+
+    private func reopen(_ app: MenuBarApp) {
+        isReopening = true
+        Task {
+            await catalog.reopen(app)
+            catalog.refresh(kept: preferences.keptApps)
+            controller.refresh()
+            isReopening = false
         }
     }
 

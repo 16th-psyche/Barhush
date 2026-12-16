@@ -5,8 +5,10 @@ struct MenuBarApp: Identifiable, Equatable {
     let id: String
     let name: String
     let url: URL
-    /// macOS keeps an app visible only when it lives in the Applications folder.
-    var canStayVisible: Bool { AppCatalog.canStayVisible(url.path) }
+    /// The app started right around when it was installed or updated. macOS can then
+    /// fail to recognise it, and hides its icon even when asked to keep it. Opening
+    /// the app again fixes that.
+    var mayNeedReopening = false
 }
 
 struct SystemItem: Identifiable, Equatable {
@@ -34,13 +36,15 @@ final class AppCatalog {
     private(set) var likely: [MenuBarApp] = []
     private(set) var others: [MenuBarApp] = []
     private(set) var systemItems: [SystemItem] = []
+    @ObservationIgnored private var reopened: Set<String> = []
 
     func refresh(kept: Set<String>) {
         var likely: [String: MenuBarApp] = [:], others: [String: MenuBarApp] = [:]
         for app in NSWorkspace.shared.runningApplications {
             guard let id = app.bundleIdentifier, let url = app.bundleURL, id != Bundle.main.bundleIdentifier,
                   Self.isCandidate(id: id, path: url.path, policy: app.activationPolicy) else { continue }
-            let entry = MenuBarApp(id: id, name: Self.name(of: app.localizedName, url), url: url)
+            let entry = MenuBarApp(id: id, name: Self.name(of: app.localizedName, url), url: url,
+                                   mayNeedReopening: !reopened.contains(id) && Self.startedWhileInstalling(app))
             let likes = Self.isLikely(path: url.path, policy: app.activationPolicy, savedIcon: Self.hasSavedIcon(id))
             if likes || kept.contains(id) { likely[id] = entry } else { others[id] = entry }
         }
@@ -56,10 +60,36 @@ final class AppCatalog {
         systemItems = SystemItem.all.filter { saved?.bool(forKey: "NSStatusItem VisibleCC \($0.key)") == true }
     }
 
+    /// Quits the app the normal way and opens it again from the same place.
+    @MainActor
+    func reopen(_ app: MenuBarApp) async {
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: app.id)
+        running.forEach { $0.terminate() }
+        for _ in 0..<40 where running.contains(where: { !$0.isTerminated }) {
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        // It may be asking about unsaved work. Leave it to the user.
+        guard running.allSatisfy(\.isTerminated) else { return }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        _ = try? await NSWorkspace.shared.openApplication(at: app.url, configuration: configuration)
+        reopened.insert(app.id)
+    }
+
     // MARK: - Rules
 
-    static func canStayVisible(_ path: String) -> Bool {
-        path.hasPrefix("/Applications/") || path.hasPrefix("/System/")
+    static func startedWhileInstalling(started: TimeInterval, bundleChanged: TimeInterval) -> Bool {
+        started - bundleChanged < 10
+    }
+
+    private static func startedWhileInstalling(_ app: NSRunningApplication) -> Bool {
+        var info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride
+        var query = [CTL_KERN, KERN_PROC, KERN_PROC_PID, app.processIdentifier]
+        var file = stat()
+        guard sysctl(&query, 4, &info, &size, nil, 0) == 0, size > 0,
+              let path = app.bundleURL?.path, stat(path, &file) == 0 else { return false }
+        return startedWhileInstalling(started: TimeInterval(info.kp_proc.p_starttime.tv_sec),
+                                      bundleChanged: TimeInterval(file.st_ctimespec.tv_sec))
     }
 
     static func isCandidate(id: String, path: String, policy: NSApplication.ActivationPolicy) -> Bool {

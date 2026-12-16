@@ -5,22 +5,33 @@ final class ChevronItem: NSObject {
     var onClick: (() -> Void)?
     var onOpenSettings: (() -> Void)?
 
-    private let item: NSStatusItem
+    private var item: NSStatusItem!
+    private var hidden = false
+    private var placement = 0
+    private var style = ChevronStyle.chevron
 
     override init() {
-        // A large distance from the right edge puts the chevron at the left end of the
-        // icons. Only a starting point: macOS remembers where it is ⌘-dragged.
-        UserDefaults.standard.register(defaults: ["NSStatusItem Preferred Position Chevron": 5000])
-        item = NSStatusBar.system.statusItem(withLength: 20)
         super.init()
-        item.autosaveName = "Chevron"
+        placeAtLeftEnd()
+    }
+
+    /// Puts the chevron left of every other icon, where macOS adds items it hasn't seen
+    /// before. It remembers positions by name, so each placement uses a new one. Apps that
+    /// start later line up to its left, so this runs again whenever the icons appear.
+    func placeAtLeftEnd() {
+        if let item { NSStatusBar.system.removeStatusItem(item) }
+        item = NSStatusBar.system.statusItem(withLength: 20)
+        placement += 1
+        item.autosaveName = "Chevron-\(ProcessInfo.processInfo.processIdentifier)-\(placement)"
         item.isVisible = true  // It's the only way back to the icons, so it can't be dragged away for good.
         item.button?.target = self
         item.button?.action = #selector(clicked)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        update(hidden: hidden, style: style)
     }
 
     func update(hidden: Bool, style: ChevronStyle) {
+        (self.hidden, self.style) = (hidden, style)
         let label = hidden ? "Show hidden icons" : "Hide icons"
         let image = NSImage(systemSymbolName: style.symbol(hidden: hidden), accessibilityDescription: label)?
             .withSymbolConfiguration(.init(pointSize: style.pointSize, weight: .semibold))

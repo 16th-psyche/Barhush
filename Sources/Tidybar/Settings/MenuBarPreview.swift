@@ -13,7 +13,7 @@ struct MenuBarPreview: View {
     private var isHidden: Bool { controller.isHidden }
 
     private var visibleApps: [MenuBarApp] {
-        let shown = apps.filter { !isHidden || (preferences.keptApps.contains($0.id) && $0.canStayVisible) }
+        let shown = apps.filter { !isHidden || preferences.keptApps.contains($0.id) }
         return Array(shown.prefix(Self.maxIcons))
     }
 

@@ -125,9 +125,10 @@ struct CatalogTests {
         #expect(!ok("sparkle", "/Users/me/Library/Caches/x/Updater.app"))
     }
 
-    @Test func onlyApplicationsFolderCanStay() {
-        #expect(AppCatalog.canStayVisible("/Applications/Purge.app"))
-        #expect(!AppCatalog.canStayVisible("/Users/me/Applications/Comet 42.app"))
+    @Test func flagsAppsStartedWhileInstalling() {
+        #expect(AppCatalog.startedWhileInstalling(started: 1000, bundleChanged: 1000))
+        #expect(AppCatalog.startedWhileInstalling(started: 1000, bundleChanged: 5000))
+        #expect(!AppCatalog.startedWhileInstalling(started: 1000, bundleChanged: 900))
     }
 
     @Test func dockAppsNeedASavedIcon() {

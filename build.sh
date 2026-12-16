@@ -17,6 +17,10 @@ if [[ "${1:-}" == install ]]; then
   pkill -x Tidybar && sleep 1 || true
   rm -rf /Applications/Tidybar.app
   ditto "$APP" /Applications/Tidybar.app
+  # Let macOS finish registering the new copy. An app launched too soon can go
+  # unrecognised, and its menu bar icon would be hidden with the rest.
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/Tidybar.app
+  sleep 3
   open /Applications/Tidybar.app
   echo "Installed /Applications/Tidybar.app"
 fi

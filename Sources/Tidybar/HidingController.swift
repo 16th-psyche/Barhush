@@ -43,7 +43,7 @@ final class HidingController {
 
     func hide() {
         stopTimer()
-        // From any other folder macOS would hide our own chevron too.
+        // Elsewhere macOS may not recognise us, and would hide our own chevron too.
         guard isInApplications else {
             return fail("Move Tidybar to your Applications folder, then open it again.")
         }

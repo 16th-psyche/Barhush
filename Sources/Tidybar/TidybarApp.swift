@@ -47,8 +47,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Opening Tidybar again from Finder or Spotlight shows Settings.
+    /// Opening Tidybar again from Finder or Spotlight shows Settings. It also brings the
+    /// icons back, so there is always a way out should macOS ever hide the chevron itself.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        controller.show()
         settings.show()
         return false
     }
@@ -58,7 +60,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func wokeUp() { controller.refresh() }
 
     private func stateChanged() {
+        let justShown = !controller.isHidden && clock.isActive
         chevron.update(hidden: controller.isHidden, style: preferences.chevronStyle)
+        // Not from inside the chevron's own click.
+        if justShown { DispatchQueue.main.async { [chevron] in chevron?.placeAtLeftEnd() } }
         clock.isActive = controller.isHidden
     }
 

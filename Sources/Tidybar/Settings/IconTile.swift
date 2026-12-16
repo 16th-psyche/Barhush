@@ -4,7 +4,6 @@ import SwiftUI
 struct IconTile<Icon: View>: View {
     let name: String
     let isKept: Bool
-    var isLocked = false
     let action: () -> Void
     @ViewBuilder let icon: Icon
 
@@ -37,27 +36,22 @@ struct IconTile<Icon: View>: View {
             .contentShape(.rect(cornerRadius: 12))
         }
         .buttonStyle(PressableStyle())
-        .disabled(isLocked)
         .onHover { isHovered = $0 }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: isKept)
         .animation(.easeOut(duration: 0.12), value: isHovered)
         .help(help)
         .accessibilityLabel(name)
-        .accessibilityValue(isLocked ? "Always hides" : isKept ? "Stays visible" : "Hides")
+        .accessibilityValue(isKept ? "Stays visible" : "Hides")
         .accessibilityAddTraits(isKept ? .isSelected : [])
     }
 
     private var fill: Color {
         if isKept { return .accentColor.opacity(isHovered ? 0.18 : 0.12) }
-        return .primary.opacity(isHovered && !isLocked ? 0.07 : 0)
+        return .primary.opacity(isHovered ? 0.07 : 0)
     }
 
     @ViewBuilder private var badge: some View {
-        if isLocked {
-            Image(systemName: "lock.circle.fill")
-                .font(.system(size: 15)).symbolRenderingMode(.palette)
-                .foregroundStyle(.white, Color.secondary)
-        } else if isKept {
+        if isKept {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 15, weight: .semibold)).symbolRenderingMode(.palette)
                 .foregroundStyle(.white, Color.accentColor)
@@ -66,8 +60,7 @@ struct IconTile<Icon: View>: View {
     }
 
     private var help: String {
-        if isLocked { return "\(name) always hides. Move it to the Applications folder to choose." }
-        return isKept ? "\(name) stays in the menu bar. Click to hide it." : "\(name) hides. Click to keep it in the menu bar."
+        isKept ? "\(name) stays in the menu bar. Click to hide it." : "\(name) hides. Click to keep it in the menu bar."
     }
 }
 
