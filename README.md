@@ -8,8 +8,13 @@ Hides menu bar icons behind one small chevron on macOS 27. No permissions, no ne
 
 ```
 ./build.sh install   # build, install to /Applications, open
+./build.sh dmg       # build a disk image for a release
 ./test.sh            # run the tests
 ```
+
+## Install from the DMG
+Needs macOS 27. Drag Tidybar to Applications and open it from there. The app isn't notarized by Apple, so macOS blocks
+the first launch: go to System Settings > Privacy & Security and click Open Anyway.
 
 ## How it works
 macOS 27 drops very wide status items, so the old "push icons off screen" trick no longer hides anything. Tidybar asks

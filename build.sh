@@ -1,5 +1,7 @@
 #!/bin/zsh
-# Build Tidybar.app. "./build.sh install" also copies it to /Applications and opens it.
+# Build Tidybar.app.
+#   ./build.sh install   also copy it to /Applications and open it
+#   ./build.sh dmg       also make build/Tidybar-<version>.dmg
 set -euo pipefail
 cd "${0:A:h}"
 swift build -c release
@@ -23,4 +25,14 @@ if [[ "${1:-}" == install ]]; then
   sleep 3
   open /Applications/Tidybar.app
   echo "Installed /Applications/Tidybar.app"
+fi
+if [[ "${1:-}" == dmg ]]; then
+  VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Support/Info.plist)
+  DMG=build/Tidybar-$VERSION.dmg
+  STAGE=$(mktemp -d)
+  trap 'rm -rf "$STAGE"' EXIT
+  ditto "$APP" "$STAGE/Tidybar.app"
+  ln -s /Applications "$STAGE/Applications"
+  hdiutil create -quiet -ov -volname "Tidybar $VERSION" -srcfolder "$STAGE" -format UDZO "$DMG"
+  echo "Built $DMG"
 fi
